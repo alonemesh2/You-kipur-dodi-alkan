@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <title>מלחמת יום הכיפורים שלי — מפה אינטראקטיבית (Har Hermon במקום רכבלים)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+  <style>
+    html, body { height: 100%; margin: 0; }
+    #map { width: 100%; height: 100%; }
+    .panel {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      z-index: 999;
+      background: rgba(255,255,255,0.95);
+      border: 1px solid #ddd;
+      border-radius: 12px;
+      padding: 10px 12px;
+      max-width: 380px;
+      font-family: Arial, sans-serif;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.15);
+    }
+    .panel h1 {
+      font-size: 14px;
+      margin: 0 0 6px 0;
+      line-height: 1.35;
+    }
+    .panel .meta {
+      font-size: 12px;
+      color: #333;
+      line-height: 1.4;
+      margin-bottom: 6px;
+    }
+    .panel .status {
+      font-size: 12px;
+      color: #555;
+      margin-top: 8px;
+    }
+    .leaflet-popup-content-wrapper { text-align: right; direction: rtl; }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      border: 1px solid #ddd;
+      background: #fafafa;
+      margin-left: 6px;
+    }
+    .ok { border-color: #b5e3c8; background: #ecfff4; }
+    .fail { border-color: #f0b3b3; background: #fff0f0; }
+    .place-label {
+      font-size: 11px;
+      background: rgba(255,255,255,0.9);
+      padding: 2px 4px;
+      border-radius: 4px;
+      border: 1px solid #ccc;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+<div id="map"></div>
+<div class="panel">
+  <h1>1973 — מסלול כרונולוגי (Har Hermon במקום Hermon cable cars)</h1>
+  <div class="meta">
+    • נקודת <b>Har Hermon</b> אחת מחליפה את שתי נקודות הרכבל.<br/>
+    • ליד כל נקודה: שם באנגלית + תאריך. לחיצה על הנקודה פותחת חלונית מידע.
+  </div>
+  <div class="status" id="status">Loading…</div>
+  <div class="status" id="report"></div>
+</div>
+
+<script
+  src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+  integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+  crossorigin="">
+</script>
+<script>
+  const places = [{"label": "Ramla", "date": "06.10.1973 (afternoon)", "lat": null, "lon": null, "queries": ["Ramla, Israel", "רמלה", "Ramle, Israel"]}, {"label": "Moshav Matzliah (פרדסים מצליח)", "date": "06.10.1973 (evening)", "lat": null, "lon": null, "queries": ["Matzliah, Israel", "מושב מצליח", "Moshav Matzliah, Israel"]}, {"label": "Kiryat Shmona", "date": "08.10.1973", "lat": null, "lon": null, "queries": ["Kiryat Shmona, Israel", "קריית שמונה"]}, {"label": "Beit Hillel", "date": "08.10.1973", "lat": null, "lon": null, "queries": ["Beit Hillel, Israel", "בית הילל"]}, {"label": "Mahane/Mahanayim airfield", "date": "08.10.1973", "lat": null, "lon": null, "queries": ["Mahaneh Mahanayim, Israel", "Machanaim airfield, Israel", "מחניים", "Mahane Mahanayim"]}, {"label": "Har Kna'an (Northern Command HQ)", "date": "08.10.1973", "lat": null, "lon": null, "queries": ["Mount Canaan, Safed, Israel", "Har Knaan, Safed", "הר כנען", "Har Kena'an"]}, {"label": "Safed (Tzfat)", "date": "11.10.1973", "lat": null, "lon": null, "queries": ["Safed, Israel", "צפת", "Tzfat, Israel"]}, {"label": "Na'ura", "date": "16.10.1973", "lat": null, "lon": null, "queries": ["Na'ura, Israel", "נעורה", "Naura, Israel"]}, {"label": "Kibbutz Gonen (Tzir Gonen)", "date": "12.10.1973 (morning)", "lat": null, "lon": null, "queries": ["Gonen, Israel", "גונן קיבוץ", "Kibbutz Gonen, Israel"]}, {"label": "Oil Junction (Tzomet HaNeft)", "date": "12.10.1973 (morning)", "lat": null, "lon": null, "queries": ["Oil Junction, Golan Heights", "צומת הנפט רמת הגולן", "Tzomet HaNeft"]}, {"label": "Vost Junction (Tzomet Vost)", "date": "12.10.1973", "lat": null, "lon": null, "queries": ["Vasset Junction, Golan Heights", "צומת וסט", "Tzomet Vost, Golan"]}, {"label": "Merom Golan", "date": "12.10.1973", "lat": null, "lon": null, "queries": ["Merom Golan, Israel", "מרום גולן"]}, {"label": "Mansura Junction", "date": "12.10.1973", "lat": null, "lon": null, "queries": ["Mansura Junction, Golan Heights", "צומת מנצורה רמת הגולן", "Tzomet Mansura"]}, {"label": "Ahmadiyah Junction", "date": "12.10.1973", "lat": 33.0074, "lon": 35.7026, "queries": ["Ahmadiyah Junction, Golan Heights", "Ahmadiyah Junction, Israel", "Ahmadiyah Junction, Syria", "Ahmadiyah Junction"]}, {"label": "Quneitra", "date": "12.10.1973", "lat": null, "lon": null, "queries": ["Quneitra, Syria", "קונטרה", "Al Qunaytirah"]}, {"label": "Khan Arnabah (Hen-Arnaba)", "date": "12.10.1973 (afternoon)", "lat": null, "lon": null, "queries": ["Khan Arnabah, Syria", "חן ארנבה", "Khan Arnabe, Syria"]}, {"label": "Jubata al-Khashab", "date": "12–13.10.1973", "lat": null, "lon": null, "queries": ["Jubata al-Khashab, Syria", "ג'ובתה אל חשב", "Jubbata al-Khashab"]}, {"label": "Tel Dahur", "date": "13.10.1973", "lat": null, "lon": null, "queries": ["Tel Dahur, Syria", "Tell ad-Dahur, Syria", "תל דהור"]}, {"label": "Tel Shams", "date": "13–15.10.1973", "lat": null, "lon": null, "queries": ["Tel Shams, Syria", "Tell Shams, Syria", "תל שמס"]}, {"label": "Sa'sa' area", "date": "14.10.1973 (seen from Tel Shams)", "lat": null, "lon": null, "queries": ["Sasa', Syria", "Sasa Syria", "סעסע סוריה", "Sa'sa', Syria"]}, {"label": "Qatana (army camps)", "date": "14.10.1973", "lat": null, "lon": null, "queries": ["Qatana, Syria", "קטנא", "Qatana"]}, {"label": "Damascus (Damascus Basin)", "date": "14.10.1973 (observation)", "lat": null, "lon": null, "queries": ["Damascus, Syria", "דמשק"]}, {"label": "Kafr Ma'az (village Ma'atz)", "date": "15.10.1973 (evening)", "lat": null, "lon": null, "queries": ["Kafr Ma'az, Syria", "Kafr Maaz, Syria", "כפר מעץ"]}, {"label": "Kela / Kuneitra ridge area", "date": "16–17.10.1973", "lat": null, "lon": null, "queries": ["Kela, Syria", "Kela' Syria", "כפר קלע רמת הגולן", "Kfar Kela, Syria"]}, {"label": "Tel Fares", "date": "16–17.10.1973", "lat": null, "lon": null, "queries": ["Tel Fares, Syria", "Tell Fares, Syria", "תל פארס"]}, {"label": "Rafid Junction", "date": "17.10.1973", "lat": null, "lon": null, "queries": ["Rafid, Syria", "צומת רפיד", "Rafid junction"]}, {"label": "Umm Butnah", "date": "Night 18.10.1973", "lat": null, "lon": null, "queries": ["Umm Butnah, Syria", "Umm Butna, Syria", "אום בוטנה"]}, {"label": "Tel Kudna", "date": "15.10.1973 (tasked)", "lat": null, "lon": null, "queries": ["Tel Kudna, Syria", "Tell Kudna, Syria", "תל כודנה"]}, {"label": "Hushniya", "date": "15.10.1973 (reference)", "lat": null, "lon": null, "queries": ["Hushniya, Syria", "חושניה", "Hushniyah, Syria"]}, {"label": "Majdal Shams area", "date": "19–21.10.1973", "lat": null, "lon": null, "queries": ["Majdal Shams", "מג'דל שמס", "Majdal Shams, Golan"]}, {"label": "Kibbutz Dan (overflown)", "date": "21.10.1973", "lat": null, "lon": null, "queries": ["Dan, Israel", "Kibbutz Dan, Israel", "קיבוץ דן"]}, {"label": "Banias", "date": "21.10.1973", "lat": null, "lon": null, "queries": ["Banias, Israel", "הבניאס", "Banias"]}, {"label": "Nimrod Fortress", "date": "21.10.1973", "lat": null, "lon": null, "queries": ["Nimrod Fortress, Israel", "מצודת נמרוד", "Nimrod Castle"]}, {"label": "Neve Ativ", "date": "21.10.1973", "lat": null, "lon": null, "queries": ["Neve Ativ, Israel", "נווה אטיב"]}, {"label": "Har Hermon", "date": "21–22.10.1973", "lat": null, "lon": null, "queries": ["Mount Hermon, Israel", "הר חרמון", "Har Hermon"]}, {"label": "Israeli Hermon Outpost", "date": "21.10.1973", "lat": null, "lon": null, "queries": ["Mount Hermon outpost, Israel", "Israeli Hermon outpost", "מוצב החרמון הישראלי"]}, {"label": "Mitzpe Shlagim", "date": "21.10.1973", "lat": null, "lon": null, "queries": ["Mitzpe Shlagim, Israel", "מצפה שלגים", "Mitzpe Shlagim"]}, {"label": "Syrian Hermon Outpost", "date": "22.10.1973 (noon, link-up)", "lat": null, "lon": null, "queries": ["Syrian Hermon outpost", "Mount Hermon Syrian outpost", "מוצב החרמון הסורי"]}, {"label": "HaPitulim Outpost", "date": "21.10.1973", "lat": null, "lon": null, "queries": ["Mutsav Hapitulim", "Serpentine outpost Hermon", "מוצב הפיתולים חרמון"]}, {"label": "Kfar Giladi", "date": "23.10–01.11.1973", "lat": null, "lon": null, "queries": ["Kfar Giladi, Israel", "כפר גלעדי"]}, {"label": "Beit Jinn (village)", "date": "~08.11.1973", "lat": null, "lon": null, "queries": ["Beit Jann, Syria", "Bayt Jinn, Syria", "בית ג'ן"]}, {"label": "Mazra'at Beit Jinn", "date": "~08.11.1973", "lat": null, "lon": null, "queries": ["Mazraat Beit Jann, Syria", "Mazra'at Bayt Jinn", "מזרעת בית ג'ן"]}, {"label": "Arnah", "date": "(route reference to Hermon)", "lat": null, "lon": null, "queries": ["Arnah, Syria", "Arna, Syria", "ערנה סוריה"]}, {"label": "Awaj River", "date": "~08.11.1973", "lat": null, "lon": null, "queries": ["Awaj River, Syria", "Nahr al-Awaj", "נהר העווג'"]}, {"label": "Hamrit", "date": "12.1973–01.1974", "lat": null, "lon": null, "queries": ["Hamrit, Syria", "Hamrit Golan", "חמרית"]}, {"label": "Tel Marei", "date": "12.1973–01.1974", "lat": null, "lon": null, "queries": ["Tel Marei, Syria", "Tell Marei, Syria", "תל מרעי"]}, {"label": "Yarmouk River (southern cliffs of Golan)", "date": "12.1973–01.1974", "lat": null, "lon": null, "queries": ["Yarmouk River", "הירמוך", "Nahr al-Yarmouk"]}, {"label": "Tel Mas'harah", "date": "12.1973–01.1974 (supply route)", "lat": null, "lon": null, "queries": ["Tel Mas'harah, Syria", "Tell Mashara, Syria", "תל מסחרה"]}, {"label": "Tel Krum", "date": "12.1973–01.1974 (supply route)", "lat": null, "lon": null, "queries": ["Tel Krum, Syria", "Tell Kroum, Syria", "תל כרום"]}, {"label": "Tel a-Sha'ar", "date": "12.1973–01.1974 (supply route)", "lat": null, "lon": null, "queries": ["Tel a-Shayr, Syria", "Tell a-Sha'ar, Syria", "תל א-שער"]}, {"label": "Jaba'", "date": "12.1973–01.1974 (supply route)", "lat": null, "lon": null, "queries": ["Jaba', Syria", "Jbab, Syria", "ג'בע סוריה"]}];
+  const map = L.map('map', { zoomControl: true }).setView([31.6, 35.2], 7);
+
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 18,
+    attribution: '&copy; OpenStreetMap contributors'
+  }).addTo(map);
+
+  function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+  async function geocodeOne(place) {
+    if (typeof place.lat === 'number' && typeof place.lon === 'number') {
+      return {
+        lat: place.lat,
+        lon: place.lon,
+        usedQuery: 'manual',
+        displayName: place.label + ' (manual)'
+      };
+    }
+    const queries = place.queries || [place.label];
+    for (const q of queries) {
+      const url = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(q);
+      try {
+        const resp = await fetch(url, {
+          headers: { 'Accept': 'application/json' }
+        });
+        if (!resp.ok) continue;
+        const data = await resp.json();
+        if (data && data.length) {
+          const lat = parseFloat(data[0].lat);
+          const lon = parseFloat(data[0].lon);
+          if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+          return { lat, lon, usedQuery: q, displayName: data[0].display_name };
+        }
+      } catch (e) {}
+      await sleep(1100);
+    }
+    return null;
+  }
+
+  (async () => {
+    const statusEl = document.getElementById('status');
+    const reportEl = document.getElementById('report');
+
+    const resolved = [];
+    const failed = [];
+
+    statusEl.textContent = `Loading locations: 0 / ${places.length}`;
+
+    for (let i = 0; i < places.length; i++) {
+      const p = places[i];
+      statusEl.textContent = `Loading locations: ${i+1} / ${places.length} — ${p.label}`;
+      const geo = await geocodeOne(p);
+
+      if (geo) {
+        const popup = `<b>${p.label}</b><br/>` +
+                      `${p.date ? ('Date: ' + p.date + '<br/>') : ''}` +
+                      `<span style="font-size:11px;color:#555">Source: ${geo.usedQuery === 'manual' ? 'manual coordinates' : ('Nominatim: ' + geo.displayName)}</span>`;
+
+        L.marker([geo.lat, geo.lon]).addTo(map).bindPopup(popup);
+
+        const labelText = p.date ? `${p.label} — ${p.date}` : p.label;
+        L.marker([geo.lat, geo.lon], {
+          interactive: false,
+          icon: L.divIcon({
+            className: 'place-label',
+            html: labelText,
+            iconSize: [0, 0],
+            iconAnchor: [-4, -8]
+          })
+        }).addTo(map);
+
+        resolved.push(Object.assign({}, p, { lat: geo.lat, lon: geo.lon, usedQuery: geo.usedQuery }));
+      } else {
+        failed.push(p);
+      }
+      await sleep(250);
+    }
+
+    const routeLatLngs = resolved.map(p => [p.lat, p.lon]);
+    if (routeLatLngs.length >= 2) {
+      const route = L.polyline(routeLatLngs, {
+        color: 'red',
+        weight: 4,
+        opacity: 0.85
+      }).addTo(map);
+      map.fitBounds(route.getBounds(), { padding: [30, 30] });
+    } else if (routeLatLngs.length === 1) {
+      map.setView(routeLatLngs[0], 10);
+    }
+
+    const okBadge = `<span class="badge ok">shown: ${resolved.length}</span>`;
+    const failBadge = `<span class="badge fail">not located: ${failed.length}</span>`;
+    statusEl.innerHTML = `Done. ${okBadge} ${failBadge}`;
+
+    if (failed.length) {
+      reportEl.innerHTML = `Locations that were not auto-geocoded:<br/>` +
+        failed.map(x => '• ' + x.label).join('<br/>');
+    } else {
+      reportEl.textContent = '';
+    }
+  })();
+</script>
+</body>
+</html>
